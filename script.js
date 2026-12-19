@@ -1,4 +1,4 @@
-console.log("Игра v58.0 (adaptive layout fix) загружается...");
+console.log("Игра v58.0 (adaptive layout, all screens restored) загружается...");
 
 const CELL=250, COLS=6, ROWS=5;
 const G_W=.96, G_H=.664, G_X=.5, G_Y=.45;
@@ -11,16 +11,19 @@ const O2_PER_TURN=2, SUFFOCATE_DMG=10;
 const MS_PER_STEP=150, MS_PER_HOP=280;
 const BONUS_DURATION=10, DRILL_MAX_USES=10;
 const SAVE_KEY='spaceExplorer_save_v8';
+
 const ICONS_SHEET='icons.png', ICONS_COLS=7, ICONS_ROWS=4;
 let ICON_CELL_W=0, ICON_CELL_H=0;
 const ISO_SHEET='terrain_iso.png';
 let sheetImg=null;
+
 const PASS_ROW=[1,1,1,2,0,0];
 const TILES={};
 for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
     const v=PASS_ROW[c];
     TILES['T'+r+c]={pass:v>0,costMult:v===2?2:1,key:'T'+r+c,rc:[r,c]};
 }
+
 const ICON_COORDS={
     drill:[0,0], battery:[0,1], snack:[0,2], fruit:[0,3], oxygen:[0,4], small_oxy:[0,5],
     shield:[1,0], boots:[1,1], scanner:[1,2], xenonite:[1,3], plasma_ore:[1,4], quantum_quartz:[1,5],
@@ -28,6 +31,7 @@ const ICON_COORDS={
     suit1:[3,0], suit2:[3,1], suit3:[3,2], crawler:[3,3], sentinel:[3,4], medkit:[3,5],
     weapon_blaster:[0,6], weapon_solaris:[1,6], weapon_morozko:[2,6], weapon_seraphim:[3,6]
 };
+
 const BIOMES=[
     {name:"Пустыня Засухи",row:0,weights:[.24,.22,.20,.16,.09,.09]},
     {name:"Ледяной Мир",row:1,weights:[.24,.22,.20,.16,.09,.09]},
@@ -35,8 +39,10 @@ const BIOMES=[
     {name:"Токсичная Планета",row:3,weights:[.24,.22,.20,.16,.09,.09]},
     {name:"Землеподобная Планета",row:4,weights:[.24,.22,.20,.16,.09,.09]}
 ];
+
 const TOOLS={SHOVEL:{name:'Лопата',spd:1},DRILL:{name:'Бур',spd:3}};
 const ENEMY_NAMES={crawler:'Ползучий инопланетный гад',sentinel:'Страж'};
+
 const WEAPONS={
     blaster:{name:'Бластер «Надежда-Мк1»',name1:'Бластер',name2:'«Надежда-Мк1»',
         desc1:'Прожигает хитин. Не действует на стражей.',desc2:'Враг атакует с меньшей силой.',
@@ -55,6 +61,7 @@ const WEAPONS={
         damage:10,reload:4,range:5,aoe:true,effect:'stun',price:250,color:'#aa00ff',
         cat:'electro',type:'Электромагнитное',special:'Отталкивание 2 клетки',icon:'weapon_seraphim'}
 };
+
 const CONSUMABLES={
     medkit:{name1:'Аптечка',name2:'полевой набор',type:'Расходник',
         desc1:'Восстанавливает 50 здоровья.',desc2:'Применяется в любой момент.',
@@ -63,6 +70,7 @@ const CONSUMABLES={
         desc1:'Восстанавливает 50 энергии.',desc2:'Мгновенный заряд для побега.',
         price:20,color:'#ffaa00',icon:'snack',stat:'+50 EN'}
 };
+
 const SUITS=[
     {id:1,name1:'Скафандр',name2:'«Легат КСИ-1»',type:'Скафандр',armor:0,price:0,level:1,
         desc1:'Стандартный скафандр исследователя.',desc2:'Выдан при старте миссии.',color:'#ffcc00',icon:'suit1'},
@@ -71,6 +79,7 @@ const SUITS=[
     {id:3,name1:'Скафандр',name2:'«Голиаф УБС-3»',type:'Скафандр',armor:40,price:500,level:10,
         desc1:'Тяжёлая броня: −40% урона здоровью.',desc2:'Доступен с 10 уровня.',color:'#ff8c00',icon:'suit3'}
 ];
+
 const STAT_SVG={
     dmg:'<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2l2 6 6-2-4 5 4 5-6-2-2 6-2-6-6 2 4-5-4-5 6 2z"/></svg>',
     reload:'<svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg>',
@@ -89,6 +98,7 @@ const EFFECT_SVG={
 function plural(n,one,few,many){const a=n%10,b=n%100;if(a===1&&b!==11)return one;if(a>=2&&a<=4&&(b<12||b>14))return few;return many;}
 const cellsWord=n=>plural(n,'клетка','клетки','клеток');
 const turnsWord=n=>plural(n,'ход','хода','ходов');
+
 const ARTIFACT_DESCRIPTIONS={
     drill:{title:'Плазменный бур',desc:'Скорость раскопок x3! Хватит на 10 раскопок.'},
     battery:{title:'Аккумулятор O₂',desc:'+20 кислорода.'},
@@ -110,6 +120,7 @@ const ARTIFACT_DESCRIPTIONS={
 };
 const PART_NAMES={engine:'Двигатель',fuel_tank:'Топливный бак',nav_computer:'Навигационный компьютер',hull:'Защитный корпус',antenna:'Антенна связи'};
 const SHIP_PART_KEYS=['engine','fuel_tank','nav_computer','hull','antenna'];
+
 let player={q:12,r:12,hp:MAX_HP,oxy:MAX_OXY,en:MAX_EN,tool:TOOLS.SHOVEL,shipParts:0,
     shield:false,boots:false,facing:'left',weapons:{},weaponCooldowns:{},
     cons:{medkit:0,bar:0},suits:{1:true},suit:1};
@@ -125,8 +136,10 @@ let collectedParts=[],tileCache={},lastTs=0,attackReport=null,currentBiome=null;
 let shieldTurns=0,drillUses=0,bootsTurns=0,difficulty='normal',menuOpen=false;
 let particles=[],shotAnimations=[],floatTexts=[],hurtT=0;
 let devOpen=false,activeWeapon=null,lastBiomeIndex=-1;
-let shopFilter='weapon',shopCart=new Map(),shopFromEnd=false;
+let shopFilter=null,shopCart=new Map(),shopFromEnd=false,shopWelcomeShown=true;
+let tutorialPage=0;
 const fx={};
+
 const cvs=document.getElementById('gameCanvas'), ctx=cvs.getContext('2d');
 const restartOverlay=document.getElementById('restart-overlay');
 const endTitle=document.getElementById('end-game-title'), endSubtitle=document.getElementById('end-game-subtitle');
@@ -136,6 +149,9 @@ const artifactModal=document.getElementById('artifact-modal'), digPopup=document
 const attackPopup=document.getElementById('attack-popup'), attackText=document.getElementById('attack-text');
 const soundBtn=document.getElementById('sound-btn'), launchOverlay=document.getElementById('launch-overlay');
 const devOverlay=document.getElementById('dev-overlay'), shopOverlay=document.getElementById('shop-overlay');
+const tutorialOverlay=document.getElementById('tutorial-overlay');
+const newGameOverlay=document.getElementById('new-game-overlay');
+
 function loadImage(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error(src));i.src=src;});}
 function mulberry(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function shade(hex,amt){const n=parseInt(hex.slice(1),16);let r=(n>>16)+amt,g=((n>>8)&255)+amt,b=(n&255)+amt;r=Math.max(0,Math.min(255,r));g=Math.max(0,Math.min(255,g));b=Math.max(0,Math.min(255,b));return '#'+((r<<16)|(g<<8)|b).toString(16).padStart(6,'0');}
@@ -151,6 +167,7 @@ function applyStartingResources(){
         player.oxy=MAX_OXY;player.en=MAX_EN;
     }
 }
+
 async function loadAssets(){
     try{ sheetImg=await loadImage(ISO_SHEET); }catch(e){ sheetImg=null; }
     try{ iconsImg=await loadImage(ICONS_SHEET); }catch(e){ iconsImg=null; }
@@ -231,6 +248,7 @@ function paintIso(g,S,r,c){
     if(PASS_ROW[c]===0){g.fillStyle=shade(base,-25);g.beginPath();g.moveTo(cx-hw*.5,cy+hh*.2);g.lineTo(cx-hw*.1,cy-hh*.7);g.lineTo(cx+hw*.3,cy+hh*.2);g.closePath();g.fill();g.fillStyle=shade(base,10);g.beginPath();g.moveTo(cx-hw*.1,cy-hh*.7);g.lineTo(cx+hw*.3,cy+hh*.2);g.lineTo(cx+hw*.5,cy+hh*.1);g.closePath();g.fill();}
     g.restore();g.strokeStyle='rgba(0,0,0,0.35)';g.lineWidth=1.5;diamond(g,cx,cy,hw,hh);g.stroke();
 }
+
 function initAudio(){if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}
 function playSound(type){
     if(!audioCtx||!soundOn)return;const now=audioCtx.currentTime;
@@ -254,6 +272,7 @@ function playSound(type){
     else if(type==='buy'){osc(700,'sine',.1,.1);setTimeout(()=>osc(1050,'sine',.1,.15),80);}
     else if(type==='launch')sweep(80,400,'sawtooth',.15,3);
 }
+
 function cellCenter(q,r){return {x:(q-r)*TW/2,y:(q+r)*TH/2};}
 function p2c(px,py){const wx=(px-cam.x)/cam.zoom,wy=(py-cam.y)/cam.zoom,u=wx*2/TW,v=wy*2/TH;return {q:Math.round((u+v)/2),r:Math.round((v-u)/2)};}
 function inMap(q,r){return q>=0&&q<MAP_W&&r>=0&&r<MAP_H;}
@@ -263,6 +282,7 @@ function neighbors(q,r){return DIRS4.map(d=>({q:q+d[0],r:r+d[1]})).filter(n=>inM
 function stepMult(n){const t=map[n.q][n.r];return (player.boots&&t.costMult===2)?1:(t.costMult||1);}
 function spawnParticles(x,y,color,count,speed){for(let i=0;i<count;i++){const a=Math.random()*TAU,v=speed*(.4+Math.random()*.8);particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-speed*.4,life:1,color,size:2+Math.random()*3});}}
 function addFloat(x,y,txt,color){floatTexts.push({x,y,txt,color,life:1});}
+
 function computeComponent(){
     const set=new Set(),stack=[[player.q,player.r]];set.add(player.q+','+player.r);
     while(stack.length){const cur=stack.pop();for(const n of neighbors(cur[0],cur[1])){const k=n.q+','+n.r;if(set.has(k)||!map[n.q][n.r].pass)continue;set.add(k);stack.push([n.q,n.r]);}}
@@ -297,12 +317,33 @@ function calculateReachable(){
     }
 }
 function toggleSelectionMode(){selectionMode=!selectionMode;if(selectionMode){calculateReachable();playSound('select');}else{reachableCells.clear();hoveredCell=null;}}
+
+function resetGameState(){
+    level=1;totalCrystals=0;difficulty='normal';
+    player={q:12,r:12,hp:MAX_HP,oxy:MAX_OXY,en:MAX_EN,tool:TOOLS.SHOVEL,shipParts:0,
+        shield:false,boots:false,facing:'left',weapons:{},weaponCooldowns:{},
+        cons:{medkit:0,bar:0},suits:{1:true},suit:1};
+    collectedParts=[];
+    playerAnim={active:false,path:[],progress:0,currentStepIndex:0};
+    particles=[];floatTexts=[];digProg={};shotAnimations=[];activeWeapon=null;
+    shieldTurns=0;drillUses=0;bootsTurns=0;
+    gameOver=false;gameWon=false;pendingLevelComplete=false;loseCause='hp';
+    selectionMode=false;reachableCells.clear();hoveredCell=null;clearAttackReport();
+    lastBiomeIndex=-1;
+    applyStartingResources();
+    generateMap();
+    beacons=[];enemies=[];
+    spawnBeacons();spawnEnemies();updateFog();
+    const s=cellCenter(player.q,player.r);
+    cam.x=cvs.width/2-s.x*cam.zoom;cam.y=cvs.height/2-s.y*cam.zoom;
+}
+
 async function init(){
     await loadAssets(); resize();
     generateMap(); spawnBeacons(); spawnEnemies(); updateFog();
     const s=cellCenter(player.q,player.r);
     cam.x=cvs.width/2-s.x*cam.zoom; cam.y=cvs.height/2-s.y*cam.zoom;
-    setupInput(); setupDev(); updateUI(); requestAnimationFrame(loop);
+    setupInput(); setupDev(); setupTutorial(); setupNewGame(); updateUI(); requestAnimationFrame(loop);
 }
 function pickRandomTile(b){const r=Math.random();let c=0;for(let i=0;i<COLS;i++){c+=b.weights[i];if(r<c)return TILES['T'+b.row+i];}return TILES['T'+b.row+0];}
 function generateMap(biomeIndex){
@@ -640,6 +681,7 @@ function attackPlayer(enemy,baseHp,baseOxy){
     cam.shake=7;hurtT=.5;
     updateAttackPopup();updateUI();
 }
+
 function shootWeapon(weaponKey,targetEnemy){
     const weapon=WEAPONS[weaponKey];if(!weapon)return;
     if(player.weaponCooldowns[weaponKey]>0){showToast(`⏳ Перезарядка: ${player.weaponCooldowns[weaponKey]} ${turnsWord(player.weaponCooldowns[weaponKey])}`,'error');return;}
@@ -702,6 +744,7 @@ function killEnemy(enemy){
     delete enemyAnims[enemy.id];
     setTimeout(()=>{if(!gameOver&&!gameWon)spawnEnemies();},500);
 }
+
 function saveGame(){
     const mapFlat=[],seenFlat=[];
     for(let q=0;q<MAP_W;q++)for(let r=0;r<MAP_H;r++){mapFlat.push(map[q][r].key);seenFlat.push(seen[q][r]?1:0);}
@@ -752,6 +795,7 @@ function loadGame(){
         updateUI();return true;
     }catch(e){showToast('❌ Ошибка загрузки','error');return false;}
 }
+
 function drawTile(q,r){
     const tile=map[q][r],cache=tileCache[tile.key];
     const p=cellCenter(q,r),sx=p.x*cam.zoom+cam.x,sy=p.y*cam.zoom+cam.y;
@@ -1024,6 +1068,55 @@ function loop(ts){
 }
 function updateMenuDifficulty(){document.getElementById('diff-label').textContent={easy:'Лёгкий',normal:'Нормальный',hard:'Сложный'}[difficulty];}
 function zoomAt(f,cx,cy){const nz=Math.max(.5,Math.min(3,cam.zoom*f));cam.x=cx-(cx-cam.x)*(nz/cam.zoom);cam.y=cy-(cy-cam.y)*(nz/cam.zoom);cam.zoom=nz;}
+
+// ===== ОБУЧЕНИЕ =====
+const TUTORIAL_PAGES=[
+    {title:'Цель миссии',sprite:'engine',html:`<p>Следуйте за маячками на карте и найдите <b>5 запчастей</b> для ремонта вашего корабля.</p><p>Собрали все — ремонт, взлёт, следующая планета.</p><p>Главное: <b>выжить</b>. Следите за параметрами здоровья.</p>`},
+    {title:'Как ходить',sprite:'suit1',html:`<p>Кликните по <b>космонавту</b> — подсветятся клетки, куда можно дойти.</p><p>Клик по клетке — шаг. Подсказка на линии покажет расход энергии.</p><p><i>Колёсико мыши</i> — приближение.</p><p><i>Зажать ЛКМ и тянуть</i> — двигать карту.</p><p>Кнопка <b>«Завершить ход»</b> — враги сделают ход, силы восстановятся.</p>`},
+    {title:'Параметры здоровья',sprite:'medkit',html:`<p><b>HP</b> — Здоровье. Укусы врагов и удушье снижают. На нуле — гибель. Восстанавливается +5 за ход, если рядом нет врага.</p><p><b>O₂</b> — Кислород. Тратится каждый ход и от укусов. На нуле — удушье, но двигаться ещё можно.</p><p><b>EN</b> — Энергия. Расходуется на шаги, раскопки, выстрелы. Частично восстанавливается каждый ход.</p><p>Если враг вплотную — <b>кислород не восстанавливается</b>. Уходите или стреляйте.</p>`},
+    {title:'Маячки и раскопки',sprite:'scanner',html:`<p>Розовый ромб с числом — <b>маячок</b>. Число показывает сколько ходов осталось до исчезновения.</p><p>Встаньте на клетку маячка — появится кнопка <b>«Копать»</b>.</p><p>3 попытки по 5 энергии.</p><p>Добыча: части корабля, кристаллы, аптечки, бонусы (щит, бур, ботинки).</p>`},
+    {title:'Бой',sprite:'sentinel',html:`<p><b>Ползучий гад</b> — быстрый, слабый, ходит на две клетки, преследует.</p><p><b>Страж</b> — тяжёлый, стоит на месте, наносит больший урон. <b>Бластер его не берёт!</b></p><p>Оружие: клик по иконке в нижней панели — прицел — клик по врагу — выстрел.</p><p>Массовое (Морозко, Серафим): клик по оружию — кнопка <b>«Атаковать»</b> над космонавтом.</p><p>После выстрела оружие перезаряжается (полоска под иконкой). <i>Правый клик / Esc</i> — отменить прицеливание.</p>`},
+    {title:'Магазин CosmoNet',sprite:'xenonite',html:`<p>Магазин открывается после <b>завершения уровня</b>.</p><p>Здесь вы можете обменять найденные кристаллы на полезные вещи.</p><p>Сверху в разделах <b>Оружие / Здоровье / Защита</b> можно найти всё, что нужно для следующей планеты.</p>`},
+    {title:'Прогресс',sprite:'nav_computer',html:`<p>Прогресс <b>автосохраняется</b> при переходе на новую планету.</p><p>Или всегда можно сохраниться вручную через меню <b>☰</b> в правом верхнем углу.</p><p>Удачи, исследователь. Космос ждёт.</p>`}
+];
+
+function openTutorial(){tutorialPage=0;tutorialOverlay.classList.add('active');renderTutorialPage();}
+function closeTutorial(){tutorialOverlay.classList.remove('active');}
+function renderTutorialPage(){
+    const page=TUTORIAL_PAGES[tutorialPage];
+    document.getElementById('tutorial-step').textContent=`Шаг ${tutorialPage+1} из ${TUTORIAL_PAGES.length}`;
+    const spriteEl=document.getElementById('tutorial-sprite');
+    if(iconsImg&&ICON_COORDS[page.sprite]){
+        const [row,col]=ICON_COORDS[page.sprite];
+        spriteEl.style.backgroundImage=`url('${ICONS_SHEET}')`;
+        spriteEl.style.backgroundSize=`${160*ICONS_COLS}px ${160*ICONS_ROWS}px`;
+        spriteEl.style.backgroundPosition=`-${col*160}px -${row*160}px`;
+        spriteEl.style.display='block';
+    }else{spriteEl.style.display='none';}
+    document.getElementById('tutorial-text').innerHTML=`<h2>${page.title}</h2>${page.html}`;
+    const dots=document.getElementById('tutorial-dots');dots.innerHTML='';
+    for(let i=0;i<TUTORIAL_PAGES.length;i++){const d=document.createElement('div');d.className='tutorial-dot'+(i===tutorialPage?' active':'');dots.appendChild(d);}
+    document.getElementById('tutorial-prev').disabled=(tutorialPage===0);
+    const nextBtn=document.getElementById('tutorial-next');
+    nextBtn.textContent=(tutorialPage===TUTORIAL_PAGES.length-1)?'Закрыть':'Далее';
+}
+function setupTutorial(){
+    document.getElementById('tutorial-btn').onclick=openTutorial;
+    document.getElementById('menu-tutorial').onclick=()=>{document.getElementById('menu-overlay').classList.remove('active');menuOpen=false;openTutorial();};
+    document.getElementById('tutorial-close').onclick=closeTutorial;
+    document.getElementById('tutorial-prev').onclick=()=>{if(tutorialPage>0){tutorialPage--;renderTutorialPage();}};
+    document.getElementById('tutorial-next').onclick=()=>{if(tutorialPage<TUTORIAL_PAGES.length-1){tutorialPage++;renderTutorialPage();}else{closeTutorial();}};
+    tutorialOverlay.addEventListener('click',e=>{if(e.target===tutorialOverlay)closeTutorial();});
+}
+
+// ===== НОВАЯ ИГРА =====
+function setupNewGame(){
+    document.getElementById('start-btn').onclick=()=>{document.getElementById('welcome').classList.add('hidden');newGameOverlay.classList.add('active');};
+    document.getElementById('load-game-btn').onclick=()=>{const ok=loadGame();if(ok){newGameOverlay.classList.remove('active');initAudio();}};
+    document.getElementById('new-game-btn').onclick=()=>{resetGameState();newGameOverlay.classList.remove('active');initAudio();updateUI();};
+    document.getElementById('new-game-back').onclick=()=>{newGameOverlay.classList.remove('active');document.getElementById('welcome').classList.remove('hidden');};
+}
+
 function syncDev(){
     const g=id=>document.getElementById(id);
     g('dev-level').value=String(level);g('dev-diff').value=difficulty;
@@ -1093,6 +1186,7 @@ function setupDev(){
         if(e.code==='Escape'){activeWeapon=null;selectionMode=false;reachableCells.clear();hoveredCell=null;updateUI();}
     });
 }
+
 function setupInput(){
     window.addEventListener('resize',resize);
     cvs.addEventListener('wheel',e=>{e.preventDefault();const rect=cvs.getBoundingClientRect();zoomAt(e.deltaY>0?.9:1.1,e.clientX-rect.left,e.clientY-rect.top);},{passive:false});
@@ -1141,12 +1235,11 @@ function setupInput(){
     document.getElementById('bar-icon').onclick=useBar;
     soundBtn.onclick=()=>{soundOn=!soundOn;soundBtn.textContent=soundOn?'🔊':'🔇';soundBtn.classList.toggle('muted',!soundOn);if(soundOn)initAudio();};
     document.getElementById('menu-btn').onclick=()=>{menuOpen=true;document.getElementById('menu-overlay').classList.add('active');updateMenuDifficulty();};
-    document.getElementById('start-btn').onclick=()=>{document.getElementById('welcome').classList.add('hidden');initAudio();};
     const mo=document.getElementById('menu-overlay');
     document.getElementById('menu-close').onclick=()=>{menuOpen=false;mo.classList.remove('active');};
     mo.addEventListener('click',e=>{if(e.target===mo){menuOpen=false;mo.classList.remove('active');}});
     document.getElementById('menu-save').onclick=()=>{saveGame();mo.classList.remove('active');menuOpen=false;};
-    document.getElementById('menu-load').onclick=()=>{loadGame();mo.classList.remove('active');menuOpen=false;};
+    document.getElementById('menu-load').onclick=()=>{const ok=loadGame();if(ok){mo.classList.remove('active');menuOpen=false;}};
     document.getElementById('menu-difficulty').onclick=()=>{const d=['easy','normal','hard'];difficulty=d[(d.indexOf(difficulty)+1)%3];updateMenuDifficulty();updateUI();showToast('Сложность: '+{easy:'Лёгкий',normal:'Нормальный',hard:'Сложный'}[difficulty],'success');};
     restartBtn.onclick=()=>{if(gameWon){restartOverlay.classList.remove('show');playLaunchAnimation();}else location.reload();};
     shopBtn.onclick=()=>{if(gameWon){restartOverlay.classList.remove('show');showShop(true);}};
@@ -1255,8 +1348,9 @@ function updateWeaponsUI(){
         slot.appendChild(bar);slot.appendChild(icon);section.appendChild(slot);
     }
 }
-function showShop(fromEnd){shopFromEnd=!!fromEnd;shopCart.clear();shopOverlay.classList.add('active');renderShop();}
-function closeShop(){shopOverlay.classList.remove('active');shopCart.clear();if(shopFromEnd)restartOverlay.classList.add('show');}
+
+function showShop(fromEnd){shopFromEnd=!!fromEnd;shopCart.clear();shopWelcomeShown=true;shopFilter=null;shopOverlay.classList.add('active');renderShop();}
+function closeShop(){shopOverlay.classList.remove('active');shopCart.clear();shopWelcomeShown=false;shopFilter=null;if(shopFromEnd)restartOverlay.classList.add('show');}
 function shopItems(){
     const items=[];
     for(const k in WEAPONS){const w=WEAPONS[k];items.push({key:'w_'+k,tab:'weapon',kind:'weapon',ref:w,wKey:k,name1:w.name1,name2:w.name2,type:w.type,desc1:w.desc1,desc2:w.desc2,price:w.price,color:w.color,icon:w.icon,
@@ -1271,7 +1365,7 @@ function renderShop(){
     const tabs=[['weapon','ОРУЖИЕ'],['health','ЗДОРОВЬЕ'],['defense','ЗАЩИТА']];
     const tabsHtml=tabs.map(([k,l])=>`<button class="shop-tab ${shopFilter===k?'active':''}" data-cat="${k}">${l}</button>`).join('');
     const all=shopItems();
-    const items=all.filter(i=>i.tab===shopFilter);
+    const items=shopFilter&&!shopWelcomeShown?all.filter(i=>i.tab===shopFilter):[];
     const cards=items.map(it=>{
         let owned=false,active=false,locked=false,qty=shopCart.get(it.key)||0;
         if(it.kind==='weapon')owned=!!player.weapons[it.wKey];
@@ -1307,6 +1401,16 @@ function renderShop(){
     let total=0,count=0;
     shopCart.forEach((q,k)=>{const it=all.find(i=>i.key===k);if(it){total+=it.price*q;count+=q;}});
     const canCheckout=count>0;
+    const welcomeHtml=shopWelcomeShown?`<div class="shop-welcome">
+        <div class="shop-welcome-card">
+            <h2>Добро пожаловать в CosmoNet</h2>
+            <div class="subtitle">ОРБИТАЛЬНАЯ ТОРГОВАЯ СТАНЦИЯ · СЕКТОР ${level}</div>
+            <p>Приветствуем вас, исследователь! Вы можете обменять ваши кристаллы на любой товар, представленный на нашей витрине.</p>
+            <p class="lore">«Мы доставим ваш заказ на любую планету через систему CosmoNet — быстрее, чем свет долетает до ближайшей звезды. Просто выберите товар, оформите заказ, и наш грузовой дрон уже летит к вам.»</p>
+            <p>В каталоге: оружие ближнего и дальнего боя, полевые аптечки, энергетические батончики и бронированные скафандры для выживания в самых суровых условиях.</p>
+            <button class="cta" id="welcome-go">Перейти к витрине →</button>
+        </div>
+    </div>`:'';
     shopOverlay.innerHTML=`
         <div class="shop-header">
             <button class="shop-back" id="shop-back" title="Назад">‹</button>
@@ -1314,14 +1418,19 @@ function renderShop(){
             <div class="shop-tabs">${tabsHtml}</div>
             <div class="shop-wallet"><span class="shop-credits">💎 ${totalCrystals}</span><span class="shop-level">УР. ${level}</span></div>
         </div>
-        <div class="shop-body"><div class="shop-row">${cards||'<div class="shop-empty">Пусто</div>'}</div></div>
+        <div class="shop-body">
+            ${welcomeHtml}
+            ${cards?`<div class="shop-row">${cards}</div>`:''}
+        </div>
         <div class="shop-footer">
             <div class="shop-selected">Выбрано: ${count}</div>
             <div class="shop-total">Итого: ${total} 💎</div>
             <button class="shop-checkout" id="shop-checkout" ${canCheckout?'':'disabled'}>Оформить заказ</button>
         </div>`;
     shopOverlay.querySelector('#shop-back').onclick=closeShop;
-    shopOverlay.querySelectorAll('.shop-tab').forEach(b=>b.onclick=()=>{shopFilter=b.dataset.cat;renderShop();});
+    shopOverlay.querySelectorAll('.shop-tab').forEach(b=>{b.onclick=()=>{shopFilter=b.dataset.cat;shopWelcomeShown=false;renderShop();};});
+    const wg=document.getElementById('welcome-go');
+    if(wg)wg.onclick=()=>{shopWelcomeShown=false;if(!shopFilter)shopFilter='weapon';renderShop();};
     shopOverlay.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{
         const k=b.dataset.add,it=all.find(i=>i.key===k);
         const cur=shopCart.get(k)||0;
@@ -1350,10 +1459,13 @@ function renderShop(){
         renderShop();updateUI();
     };
 }
+
+// ===== АДАПТИВНЫЙ RESIZE =====
 function resize(){
-    const rect=cvs.getBoundingClientRect();
-    cvs.width=Math.max(1,Math.floor(rect.width));
-    cvs.height=Math.max(1,Math.floor(rect.height));
+    const bar=document.getElementById('bottom-bar');
+    const barH=bar?bar.offsetHeight:140;
+    cvs.width=Math.max(1,window.innerWidth);
+    cvs.height=Math.max(1,window.innerHeight-barH);
     buildAtmosphere();
     const p=cellCenter(player.q,player.r);
     cam.x=cvs.width/2-p.x*cam.zoom;cam.y=cvs.height/2-p.y*cam.zoom;
